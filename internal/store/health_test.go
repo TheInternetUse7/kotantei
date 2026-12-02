@@ -22,7 +22,7 @@ func TestHealthInspectionReportsOnlyStorageAndProviderAggregates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if health.SchemaVersion != 3 || health.Summary.Accounts != 2 || health.Outbox.Pending != 1 || len(health.Providers) != 2 {
+	if health.SchemaVersion != 4 || health.Summary.Accounts != 2 || health.Outbox.Pending != 1 || len(health.Providers) != 3 {
 		t.Fatal("health aggregates incomplete", health)
 	}
 	if health.Providers[0].Name != "anilist" || health.Providers[0].Accounts != 1 || health.Providers[0].SubscribedAccounts != 1 || health.Providers[0].LatestCheckpointUnix != 101 {
@@ -30,6 +30,9 @@ func TestHealthInspectionReportsOnlyStorageAndProviderAggregates(t *testing.T) {
 	}
 	if health.Providers[1].Name != "mal" || health.Providers[1].LatestCheckpointUnix != 100 {
 		t.Fatal("MAL checkpoint units changed", health.Providers)
+	}
+	if health.Providers[2].Name != "mangabaka" || health.Providers[2].Accounts != 0 {
+		t.Fatal("missing MangaBaka health aggregates", health.Providers)
 	}
 	encoded, err := json.Marshal(health)
 	if err != nil {

@@ -57,7 +57,7 @@ func TestMigrationAddsOutboxWithoutLosingVersionOneData(t *testing.T) {
 	if err := s.DB().QueryRow(`SELECT COUNT(*) FROM schema_migrations`).Scan(&versions); err != nil {
 		t.Fatal(err)
 	}
-	if versions != 3 {
+	if versions != 4 {
 		t.Fatalf("migration reran on reopen: %d versions", versions)
 	}
 }
@@ -122,8 +122,11 @@ func TestVersionThreeMigrationPreservesExistingOutboxAndAddsRuntimeGenerations(t
 	if err := s.DB().QueryRow(`SELECT MAX(version) FROM schema_migrations`).Scan(&version); err != nil {
 		t.Fatal(err)
 	}
-	if version != 3 {
+	if version != 4 {
 		t.Fatal("runtime generation migration was not applied", version)
+	}
+	if _, err := s.DB().Exec(`INSERT INTO accounts(id,provider,external_id,user_id,username,features) VALUES (2,'mangabaka','reader','1','Reader',31)`); err != nil {
+		t.Fatal("v4 migration did not allow mangabaka provider", err)
 	}
 	if err := s.DB().QueryRow(`SELECT COUNT(*) FROM sqlite_schema WHERE type='table' AND name='runtime_counters'`).Scan(&count); err != nil || count != 1 {
 		t.Fatal("durable ID counters missing", err)

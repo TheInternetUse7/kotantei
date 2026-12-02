@@ -253,6 +253,7 @@ func TestManagementRejectsInvalidIDsFlagsColorsAndExhaustedRevisions(t *testing.
 		func() error { return q.ConfigureGuild(ctx, "0", "41", false) }, func() error { return q.ConfigureGuild(ctx, "40", "invalid", false) },
 		func() error { return q.SetFeature(ctx, "1", "unknown", 1, true) }, func() error { return q.SetFeature(ctx, "1", "anilist", 3, true) },
 		func() error { return q.SetFeature(ctx, "1", "anilist", 65536, true) }, func() error { return q.SetColor(ctx, "1", "mal", 14, nil) },
+		func() error { return q.SetFeature(ctx, "1", "mangabaka", 512, true) }, func() error { return q.SetColor(ctx, "1", "mangabaka", 7, nil) },
 		func() error { color := uint32(0x1000000); return q.SetColor(ctx, "1", "anilist", 0, &color) },
 		func() error { return q.DisconnectUser(ctx, "00", "10") }, func() error { return q.RemoveAccount(ctx, "1", "unknown") },
 	} {

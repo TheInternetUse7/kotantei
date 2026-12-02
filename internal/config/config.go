@@ -33,6 +33,11 @@ type AniList struct {
 	CycleDelay        Duration `json:"cycle_delay"`
 	RequestsPerMinute int      `json:"requests_per_minute"`
 }
+type MangaBaka struct {
+	Enabled           bool     `json:"enabled"`
+	CycleDelay        Duration `json:"cycle_delay"`
+	RequestsPerMinute int      `json:"requests_per_minute"`
+}
 type Storage struct {
 	Database       string `json:"database"`
 	TanteiDatabase string `json:"tantei_database"`
@@ -41,11 +46,12 @@ type Project struct {
 	SourceURL string `json:"source_url"`
 }
 type Config struct {
-	Project Project `json:"project"`
-	Discord Discord `json:"discord"`
-	MAL     MAL     `json:"mal"`
-	AniList AniList `json:"anilist"`
-	Storage Storage `json:"storage"`
+	Project   Project   `json:"project"`
+	Discord   Discord   `json:"discord"`
+	MAL       MAL       `json:"mal"`
+	AniList   AniList   `json:"anilist"`
+	MangaBaka MangaBaka `json:"mangabaka"`
+	Storage   Storage   `json:"storage"`
 }
 
 func (d *Duration) UnmarshalJSON(data []byte) error {
@@ -65,9 +71,10 @@ func (d *Duration) UnmarshalJSON(data []byte) error {
 // overrides allow an explicitly empty value, e.g. to disable legacy auto-import.
 func Load(reader io.Reader, lookup func(string) (string, bool)) (Config, error) {
 	cfg := Config{
-		MAL:     MAL{Enabled: true, CycleDelay: Duration(50 * time.Second), RequestInterval: Duration(3 * time.Second)},
-		AniList: AniList{Enabled: true, CycleDelay: Duration(90 * time.Second), RequestsPerMinute: 29},
-		Storage: Storage{Database: "data/kotantei.db", TanteiDatabase: "data/data.db"},
+		MAL:       MAL{Enabled: true, CycleDelay: Duration(50 * time.Second), RequestInterval: Duration(3 * time.Second)},
+		AniList:   AniList{Enabled: true, CycleDelay: Duration(90 * time.Second), RequestsPerMinute: 29},
+		MangaBaka: MangaBaka{Enabled: true, CycleDelay: Duration(90 * time.Second), RequestsPerMinute: 60},
+		Storage:   Storage{Database: "data/kotantei.db", TanteiDatabase: "data/data.db"},
 	}
 	if reader != nil {
 		const limit = 1024 * 1024
@@ -115,6 +122,7 @@ func Load(reader io.Reader, lookup func(string) (string, bool)) (Config, error) 
 			"KOTANTEI_ANILIST_ENABLED":    &cfg.AniList.Enabled,
 			"KOTANTEI_MAL_ENABLED":        &cfg.MAL.Enabled,
 			"KOTANTEI_MAL_TENRAI_ENABLED": &cfg.MAL.TenraiEnabled,
+			"KOTANTEI_MANGABAKA_ENABLED":  &cfg.MangaBaka.Enabled,
 		} {
 			if value, ok := lookup(key); ok {
 				switch strings.ToLower(strings.TrimSpace(value)) {
@@ -128,9 +136,10 @@ func Load(reader io.Reader, lookup func(string) (string, bool)) (Config, error) 
 			}
 		}
 		for key, destination := range map[string]*Duration{
-			"KOTANTEI_ANILIST_CYCLE_DELAY":  &cfg.AniList.CycleDelay,
-			"KOTANTEI_MAL_CYCLE_DELAY":      &cfg.MAL.CycleDelay,
-			"KOTANTEI_MAL_REQUEST_INTERVAL": &cfg.MAL.RequestInterval,
+			"KOTANTEI_ANILIST_CYCLE_DELAY":   &cfg.AniList.CycleDelay,
+			"KOTANTEI_MAL_CYCLE_DELAY":       &cfg.MAL.CycleDelay,
+			"KOTANTEI_MAL_REQUEST_INTERVAL":  &cfg.MAL.RequestInterval,
+			"KOTANTEI_MANGABAKA_CYCLE_DELAY": &cfg.MangaBaka.CycleDelay,
 		} {
 			if value, ok := lookup(key); ok {
 				duration, err := time.ParseDuration(strings.TrimSpace(value))
@@ -146,6 +155,13 @@ func Load(reader io.Reader, lookup func(string) (string, bool)) (Config, error) 
 				return Config{}, errors.New("KOTANTEI_ANILIST_REQUESTS_PER_MINUTE must be an integer between 1 and 29")
 			}
 			cfg.AniList.RequestsPerMinute = limit
+		}
+		if value, ok := lookup("KOTANTEI_MANGABAKA_REQUESTS_PER_MINUTE"); ok {
+			limit, err := strconv.Atoi(strings.TrimSpace(value))
+			if err != nil || limit < 1 || limit > 180 {
+				return Config{}, errors.New("KOTANTEI_MANGABAKA_REQUESTS_PER_MINUTE must be an integer between 1 and 180")
+			}
+			cfg.MangaBaka.RequestsPerMinute = limit
 		}
 	}
 	if err := cfg.validate(); err != nil {
@@ -206,6 +222,12 @@ func (cfg Config) validate() error {
 	if cfg.AniList.RequestsPerMinute < 1 || cfg.AniList.RequestsPerMinute > 29 {
 		return errors.New("AniList requests_per_minute must be between 1 and 29")
 	}
+	if cfg.MangaBaka.CycleDelay <= 0 {
+		return errors.New("MangaBaka cycle delay must be positive")
+	}
+	if cfg.MangaBaka.RequestsPerMinute < 1 || cfg.MangaBaka.RequestsPerMinute > 180 {
+		return errors.New("MangaBaka requests_per_minute must be between 1 and 180")
+	}
 	return nil
 }
 
@@ -221,7 +243,7 @@ func (cfg Config) ValidateRuntime() error {
 	if token == "" || len(token) > 512 || strings.IndexFunc(token, func(r rune) bool { return r <= 32 || r > 126 }) >= 0 {
 		return errors.New("discord.token must be a valid bot token without header whitespace")
 	}
-	if !cfg.MAL.Enabled && !cfg.AniList.Enabled {
+	if !cfg.MAL.Enabled && !cfg.AniList.Enabled && !cfg.MangaBaka.Enabled {
 		return errors.New("enable at least one provider before running the bot")
 	}
 	if cfg.MAL.Enabled && strings.TrimSpace(cfg.MAL.ClientID) == "" {

@@ -24,12 +24,19 @@ type leafSpec struct {
 }
 
 func featureNames(provider string) []string {
-	if provider == "mal" {
+	switch provider {
+	case "mal":
 		return []string{"animelist", "mangalist", "favorites", "mention", "website", "media format", "media status", "genres", "synopsis", "studios", "mangakas", "tags", "comments", "dates", "themes", "demographic", "seiyu"}
+	case "mangabaka":
+		return []string{"mangalist", "mention", "website", "media format", "media status", "description", "genres", "tags", "mangaka"}
+	default:
+		return []string{"animelist", "mangalist", "favourites", "mention", "website", "media format", "media status", "description", "genres", "tags", "studio", "mangaka", "reviews", "custom lists", "director", "seyu"}
 	}
-	return []string{"animelist", "mangalist", "favourites", "mention", "website", "media format", "media status", "description", "genres", "tags", "studio", "mangaka", "reviews", "custom lists", "director", "seyu"}
 }
 func colorNames(provider string) []string {
+	if provider == "mangabaka" {
+		return []string{"reading", "plan to read", "completed", "dropped", "paused", "rereading", "considering"}
+	}
 	names := []string{"watching", "plan to watch", "completed anime", "dropped anime", "on-hold anime", "rewatching anime", "reading", "plan to read", "completed manga", "dropped manga", "on-hold manga", "rereading manga", "favorite added", "favorite removed"}
 	if provider == "anilist" {
 		names = append(names, "new review")
@@ -58,7 +65,7 @@ func choiceOption(name, description string, values []string, required bool) *dis
 
 func specifications() []leafSpec {
 	var result []leafSpec
-	for _, provider := range []string{"anilist", "mal"} {
+	for _, provider := range []string{"anilist", "mal", "mangabaka"} {
 		feature := stringValue("feature", "Feature to change", true, 16)
 		for index, name := range featureNames(provider) {
 			feature.Choices = append(feature.Choices, discord.StringChoice{Name: name, Value: strconv.FormatUint(1<<index, 10)})
@@ -71,7 +78,7 @@ func specifications() []leafSpec {
 			leafSpec{provider + " user add", "Quietly link your public account or reconnect an existing link", selfCommand, []discord.CommandOptionValue{stringValue("username", "Required for a new public account link", false, 64)}},
 			leafSpec{provider + " user remove", "Globally unlink only this provider account, in every server", selfCommand, []discord.CommandOptionValue{confirmOption()}},
 			leafSpec{provider + " user list", "List tracked accounts in this server", selfCommand, []discord.CommandOptionValue{pageOption()}},
-			leafSpec{provider + " user removehere", "Stop BOTH AniList and MAL updates for you in this server", selfCommand, []discord.CommandOptionValue{confirmOption()}},
+			leafSpec{provider + " user removehere", "Stop all provider updates for you in this server", selfCommand, []discord.CommandOptionValue{confirmOption()}},
 			leafSpec{provider + " features enable", "Enable one of your update features", selfCommand, []discord.CommandOptionValue{feature}},
 			leafSpec{provider + " features disable", "Disable one of your update features", selfCommand, []discord.CommandOptionValue{feature}},
 			leafSpec{provider + " features enabled", "Show your enabled update features", selfCommand, nil},
@@ -80,18 +87,25 @@ func specifications() []leafSpec {
 			leafSpec{provider + " colors remove", "Restore the default color for one update type", selfCommand, []discord.CommandOptionValue{color}},
 			leafSpec{provider + " colors list", "List your update color overrides", selfCommand, nil},
 		)
-		for _, kind := range []string{"anime", "manga"} {
+		kinds := []string{"anime", "manga"}
+		if provider == "mangabaka" {
+			kinds = []string{"manga"}
+		}
+		for _, kind := range kinds {
 			queryName, formatName := "title", "format"
 			formats := []string{"TV", "TV_SHORT", "MOVIE", "SPECIAL", "OVA", "ONA", "MUSIC"}
 			if kind == "manga" {
 				formats = []string{"MANGA", "NOVEL", "ONE_SHOT"}
 			}
-			if provider == "mal" {
+			switch provider {
+			case "mal":
 				queryName, formatName = "query", "type"
 				formats = []string{"tv", "movie", "ova", "ona", "special", "music", "tv_special"}
 				if kind == "manga" {
 					formats = []string{"manga", "novel", "one_shot", "doujinshi", "manhwa", "manhua", "oel", "light_novel"}
 				}
+			case "mangabaka":
+				formats = []string{"manga", "novel", "manhwa", "manhua", "oel", "other"}
 			}
 			result = append(result, leafSpec{provider + " search " + kind, "Search the public catalogue; return up to five results", selfCommand, []discord.CommandOptionValue{stringValue(queryName, "Title to search for", true, 200), choiceOption(formatName, "Optional media format filter", formats, false)}})
 		}
@@ -102,9 +116,9 @@ func specifications() []leafSpec {
 		leafSpec{"sm status", "Show this server's delivery and channel status", managerCommand, nil},
 		leafSpec{"sm resume", "After repairing permissions, requeue this channel's failed posts", managerCommand, nil},
 		leafSpec{"sm removeserver", "Remove this server's tracking configuration, not global accounts", managerCommand, []discord.CommandOptionValue{confirmOption()}},
-		leafSpec{"sm forceremoveuser", "Stop both providers for a user in this server", managerCommand, []discord.CommandOptionValue{&discord.UserOption{OptionName: "user", Description: "Discord user to stop tracking here", Required: true}, confirmOption()}},
-		leafSpec{"sm forceremoveuserbyid", "Stop both providers for a Discord user ID in this server", managerCommand, []discord.CommandOptionValue{stringValue("userid", "Full Discord user ID", true, 20), confirmOption()}},
-		leafSpec{"admin check", "Queue a provider cycle without overlapping its current work", ownerCommand, []discord.CommandOptionValue{choiceOption("name", "Enabled provider to check", []string{"anilist", "mal"}, true)}},
+		leafSpec{"sm forceremoveuser", "Stop all providers for a user in this server", managerCommand, []discord.CommandOptionValue{&discord.UserOption{OptionName: "user", Description: "Discord user to stop tracking here", Required: true}, confirmOption()}},
+		leafSpec{"sm forceremoveuserbyid", "Stop all providers for a Discord user ID in this server", managerCommand, []discord.CommandOptionValue{stringValue("userid", "Full Discord user ID", true, 20), confirmOption()}},
+		leafSpec{"admin check", "Queue a provider cycle without overlapping its current work", ownerCommand, []discord.CommandOptionValue{choiceOption("name", "Enabled provider to check", []string{"anilist", "mal", "mangabaka"}, true)}},
 		leafSpec{"admin restart", "Exit gracefully; an external supervisor may restart the bot", ownerCommand, []discord.CommandOptionValue{confirmOption()}},
 		leafSpec{"admin cleanup", "Delete up to 100 users with no server memberships and their accounts", ownerCommand, []discord.CommandOptionValue{confirmOption()}},
 		leafSpec{"admin forcetoleave", "Remove a server's tracking configuration; do not leave Discord", ownerCommand, []discord.CommandOptionValue{stringValue("guildid", "Full Discord server ID", true, 20), confirmOption()}},
@@ -118,8 +132,8 @@ func specifications() []leafSpec {
 // Commands returns independent registration data. Runtime authorization remains
 // mandatory: Discord's command visibility/default permissions are not a guard.
 func Commands() []api.CreateCommandData {
-	descriptions := map[string]string{"anilist": "Public AniList tracking, settings, and catalogue search", "mal": "Public MyAnimeList tracking, settings, and catalogue search", "sm": "Server tracking and posting-channel management", "admin": "Bot-owner maintenance commands", "about": "About Kotantei", "status": "Provider and delivery health", "say": "Send a mention-disabled text embed"}
-	order := []string{"anilist", "mal", "sm", "admin", "about", "status", "say"}
+	descriptions := map[string]string{"anilist": "Public AniList tracking, settings, and catalogue search", "mal": "Public MyAnimeList tracking, settings, and catalogue search", "mangabaka": "Public MangaBaka tracking, settings, and catalogue search", "sm": "Server tracking and posting-channel management", "admin": "Bot-owner maintenance commands", "about": "About Kotantei", "status": "Provider and delivery health", "say": "Send a mention-disabled text embed"}
+	order := []string{"anilist", "mal", "mangabaka", "sm", "admin", "about", "status", "say"}
 	roots := map[string]*api.CreateCommandData{}
 	groups := map[string]*discord.SubcommandGroupOption{}
 	for _, name := range order {

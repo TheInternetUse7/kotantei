@@ -55,7 +55,7 @@ func InspectHealth(ctx context.Context, path string) (Health, error) {
 	if err != nil {
 		return Health{}, err
 	}
-	rows, err := tx.QueryContext(ctx, `WITH providers(name) AS (VALUES ('anilist'),('mal'))
+	rows, err := tx.QueryContext(ctx, `WITH providers(name) AS (VALUES ('anilist'),('mal'),('mangabaka'))
 		SELECT p.name,COUNT(DISTINCT a.id),COUNT(DISTINCT CASE WHEN EXISTS(SELECT 1 FROM guild_users m WHERE m.user_id=a.user_id) THEN a.id END),
 		COALESCE(MAX(CASE WHEN p.name='mal' THEN c.value/1000000 ELSE c.value END),0)
 		FROM providers p LEFT JOIN accounts a ON a.provider=p.name LEFT JOIN checkpoints c ON c.account_id=a.id GROUP BY p.name ORDER BY p.name`)

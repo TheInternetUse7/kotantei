@@ -129,8 +129,11 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, lookup fu
 			health = &healthReport{Runtime: "unobserved", SchemaVersion: counts.SchemaVersion, Summary: counts.Summary, Outbox: counts.Outbox, Providers: []providerHealth{}}
 			for _, provider := range counts.Providers {
 				enabled, delay := cfg.AniList.Enabled, cfg.AniList.CycleDelay.Value()
-				if provider.Name == "mal" {
+				switch provider.Name {
+				case "mal":
 					enabled, delay = cfg.MAL.Enabled, cfg.MAL.CycleDelay.Value()
+				case "mangabaka":
+					enabled, delay = cfg.MangaBaka.Enabled, cfg.MangaBaka.CycleDelay.Value()
 				}
 				health.Providers = append(health.Providers, providerHealth{ProviderHealth: provider, Enabled: enabled, CycleDelay: delay.String()})
 			}
@@ -226,7 +229,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, lookup fu
 }
 
 func usage(writer io.Writer) {
-	fmt.Fprintln(writer, `Kotantei — public AniList/MyAnimeList updates for Discord
+	fmt.Fprintln(writer, `Kotantei — public AniList/MyAnimeList/MangaBaka updates for Discord
 
 Usage: kotantei [--config FILE] COMMAND
 

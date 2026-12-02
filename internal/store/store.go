@@ -33,7 +33,7 @@ type Summary struct {
 	Favorites   int `json:"favorites"`
 }
 
-const schemaVersion = 3
+const schemaVersion = 4
 const applicationID = 0x4b4f544e // KOTN: identify our schema, not arbitrary SQLite files.
 
 func Open(ctx context.Context, path string) (*Store, error) {
@@ -75,12 +75,17 @@ func Open(ctx context.Context, path string) (*Store, error) {
 		}
 	}
 	if version < schemaVersion {
+		// SQLite ignores PRAGMA foreign_keys inside a transaction, and v4
+		// rebuilds accounts while child tables reference it.
+		if _, err := db.ExecContext(ctx, `PRAGMA foreign_keys=OFF`); err != nil {
+			return nil, fmt.Errorf("configure SQLite migration: %w", err)
+		}
 		tx, err := db.BeginTx(ctx, nil)
 		if err != nil {
 			return nil, err
 		}
 		defer tx.Rollback()
-		migrations := []string{schemaV1, schemaV2, schemaV3}
+		migrations := []string{schemaV1, schemaV2, schemaV3, schemaV4}
 		for next := version; next < schemaVersion; next++ {
 			if _, err := tx.ExecContext(ctx, migrations[next]); err != nil {
 				return nil, fmt.Errorf("apply schema migration %d: %w", next+1, err)
@@ -91,6 +96,16 @@ func Open(ctx context.Context, path string) (*Store, error) {
 		}
 		if err := tx.Commit(); err != nil {
 			return nil, err
+		}
+		if _, err := db.ExecContext(ctx, `PRAGMA foreign_keys=ON`); err != nil {
+			return nil, fmt.Errorf("restore SQLite foreign keys: %w", err)
+		}
+		var fkErrs int
+		if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_foreign_key_check`).Scan(&fkErrs); err != nil {
+			return nil, fmt.Errorf("verify SQLite foreign keys: %w", err)
+		}
+		if fkErrs != 0 {
+			return nil, ErrForeignDatabase
 		}
 	}
 	ok = true

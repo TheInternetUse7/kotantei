@@ -21,6 +21,7 @@ import (
 	"github.com/diamondburned/arikawa/v3/utils/httputil/httpdriver"
 	"github.com/diamondburned/arikawa/v3/utils/json/option"
 
+	"kotantei/internal/buildinfo"
 	"kotantei/internal/delivery"
 	"kotantei/internal/notification"
 	"kotantei/internal/store"
@@ -100,6 +101,7 @@ func NewArikawa(token string, options HTTPOptions) (*Arikawa, error) {
 	// ambiguous response and can retain unclosed failed bodies between attempts.
 	driver.Retries = 1
 	clientAPI := api.NewCustomClient("Bot "+token, driver)
+	clientAPI.Session.UserAgent = buildinfo.DiscordUserAgent()
 	limits := newDiscordRateLimits(options.MaxRateBuckets)
 	// SDK rate buckets have no eviction and webhook routes retain interaction
 	// tokens. Keep one SDK limiter per bounded route entry instead, preserving

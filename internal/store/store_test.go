@@ -22,7 +22,7 @@ func TestOpenCreatesVersionedSQLiteWithBoundedSettings(t *testing.T) {
 		"PRAGMA foreign_keys":                        1,
 		"PRAGMA busy_timeout":                        5000,
 		"PRAGMA cache_size":                          -2048,
-		"SELECT MAX(version) FROM schema_migrations": 3,
+		"SELECT MAX(version) FROM schema_migrations": 4,
 	} {
 		var got int
 		if err := s.DB().QueryRowContext(ctx, query).Scan(&got); err != nil {

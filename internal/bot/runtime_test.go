@@ -21,6 +21,7 @@ import (
 	"kotantei/internal/buildinfo"
 	"kotantei/internal/config"
 	"kotantei/internal/mal"
+	"kotantei/internal/mangabaka"
 	"kotantei/internal/notification"
 	"kotantei/internal/scheduler"
 	"kotantei/internal/store"
@@ -62,6 +63,7 @@ func runtimeConfig(t *testing.T) config.Config {
 	cfg.MAL.ClientID = "test-client"
 	cfg.MAL.CycleDelay = config.Duration(time.Hour)
 	cfg.AniList.CycleDelay = config.Duration(time.Hour)
+	cfg.MangaBaka.CycleDelay = config.Duration(time.Hour)
 	return cfg
 }
 func waitRuntime(t *testing.T, signal <-chan struct{}, what string) {
@@ -100,8 +102,17 @@ func runtimeProviderOptions(server *httptest.Server) (anilist.ClientOptions, mal
 	return anilist.ClientOptions{Endpoint: server.URL + "/graphql", HTTPClient: server.Client(), Now: now, Wait: wait}, mal.ClientOptions{APIEndpoint: server.URL + "/v2", ProfileEndpoint: server.URL, HTTPClient: server.Client(), Now: now, Wait: wait}
 }
 
+func runtimeMangaBakaOptions(server *httptest.Server) mangabaka.ClientOptions {
+	now := func() time.Time { return time.Unix(200, 0).UTC() }
+	wait := func(ctx context.Context, _ time.Duration) error { return ctx.Err() }
+	return mangabaka.ClientOptions{Endpoint: server.URL, HTTPClient: server.Client(), Now: now, Wait: wait}
+}
+
 func TestRuntimeStartsOneWorkerSetAfterReadinessRegistrationAndInitialMembershipCheck(t *testing.T) {
 	s, q := botStore(t)
+	if _, err := s.DB().Exec(`INSERT INTO accounts(id,provider,external_id,user_id,username,features) VALUES (3,'mangabaka','jippi','1','Jippi',0); INSERT INTO checkpoints(account_id,kind,value) VALUES (3,'activity',100);`); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := s.DB().Exec(`UPDATE accounts SET features=0`); err != nil {
 		t.Fatal(err)
 	}
@@ -168,13 +179,16 @@ func TestRuntimeStartsOneWorkerSetAfterReadinessRegistrationAndInitialMembership
 		case "/profile/Reader":
 			providerCalls <- "mal"
 			publicRuntimeProfile(w)
+		case "/v2/users/Jippi/profile":
+			providerCalls <- "mangabaka"
+			fmt.Fprint(w, `{"status":200,"data":{"user":{"username":"Jippi","display_name":"Jippi","avatar_url":null}}}`)
 		default:
 			t.Error("unexpected provider request", r.URL.Path)
 		}
 	}))
 	t.Cleanup(server.Close)
 	al, malOptions := runtimeProviderOptions(server)
-	options := RuntimeOptions{Discord: network, AniList: al, MAL: malOptions, Reconcile: scheduler.ReconcileOptions{RequestInterval: time.Nanosecond}}
+	options := RuntimeOptions{Discord: network, AniList: al, MAL: malOptions, MangaBaka: runtimeMangaBakaOptions(server), Reconcile: scheduler.ReconcileOptions{RequestInterval: time.Nanosecond}}
 	done := make(chan error, 1)
 	go func() { done <- Run(ctx, q, runtimeConfig(t), options) }()
 	waitRuntime(t, connected, "runtime did not connect after identity verification")
@@ -192,7 +206,7 @@ func TestRuntimeStartsOneWorkerSetAfterReadinessRegistrationAndInitialMembership
 	}
 	close(allowMembers)
 	seen := map[string]int{}
-	for range 2 {
+	for range 3 {
 		select {
 		case provider := <-providerCalls:
 			seen[provider]++
@@ -209,7 +223,7 @@ func TestRuntimeStartsOneWorkerSetAfterReadinessRegistrationAndInitialMembership
 	case <-time.After(10 * time.Second):
 		t.Fatal("runtime failed to join workers")
 	}
-	if seen["anilist"] != 1 || seen["mal"] != 1 || registered.Load() != 1 || !closed.Load() {
+	if seen["anilist"] != 1 || seen["mal"] != 1 || seen["mangabaka"] != 1 || registered.Load() != 1 || !closed.Load() {
 		t.Fatal("repeated readiness duplicated workers or leaked transport", seen, registered.Load(), closed.Load())
 	}
 }
@@ -277,6 +291,9 @@ func TestRuntimeReadinessTimeoutCancelsAndJoinsTheGateway(t *testing.T) {
 
 func TestRuntimeRecoversAnExpiredDeliveryLeaseAfterReady(t *testing.T) {
 	s, q := botStore(t)
+	if _, err := s.DB().Exec(`INSERT INTO accounts(id,provider,external_id,user_id,username,features) VALUES (3,'mangabaka','jippi','1','Jippi',0); INSERT INTO checkpoints(account_id,kind,value) VALUES (3,'activity',100);`); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := s.DB().Exec(`UPDATE accounts SET features=0`); err != nil {
 		t.Fatal(err)
 	}
@@ -334,6 +351,9 @@ func TestRuntimeRecoversAnExpiredDeliveryLeaseAfterReady(t *testing.T) {
 
 func TestRuntimeOwnerRestartRepliesBeforeJoiningAndExitsCleanly(t *testing.T) {
 	s, q := botStore(t)
+	if _, err := s.DB().Exec(`INSERT INTO accounts(id,provider,external_id,user_id,username,features) VALUES (3,'mangabaka','jippi','1','Jippi',0); INSERT INTO checkpoints(account_id,kind,value) VALUES (3,'activity',100);`); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := s.DB().Exec(`UPDATE accounts SET features=0`); err != nil {
 		t.Fatal(err)
 	}
@@ -556,6 +576,9 @@ type cancelingRuntimeDiscord struct {
 
 func TestRuntimeAboutUsesTheOperatorsSourceOfferInsteadOfTheCompiledDefault(t *testing.T) {
 	s, q := botStore(t)
+	if _, err := s.DB().Exec(`INSERT INTO accounts(id,provider,external_id,user_id,username,features) VALUES (3,'mangabaka','jippi','1','Jippi',0); INSERT INTO checkpoints(account_id,kind,value) VALUES (3,'activity',100);`); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := s.DB().Exec(`UPDATE accounts SET features=0`); err != nil {
 		t.Fatal(err)
 	}

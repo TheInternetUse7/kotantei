@@ -10,7 +10,11 @@ var (
 	SourceURL = ""
 )
 
-const License = "AGPL-3.0-only"
+const (
+	License       = "AGPL-3.0-only"
+	RepositoryURL = "https://github.com/theinternetuse7/Kotantei"
+	UserAgent     = "Kotantei (+" + RepositoryURL + ")"
+)
 
 type Info struct {
 	Version   string `json:"version"`
@@ -22,4 +26,8 @@ type Info struct {
 
 func Current() Info {
 	return Info{Version: Version, Revision: Revision, SourceURL: SourceURL, License: License, GoVersion: runtime.Version()}
+}
+
+func DiscordUserAgent() string {
+	return "DiscordBot (" + RepositoryURL + ", " + Version + ")"
 }

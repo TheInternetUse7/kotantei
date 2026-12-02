@@ -4,12 +4,15 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net/http"
 	"sync"
 	"time"
 	"unicode/utf8"
 
 	"github.com/diamondburned/arikawa/v3/utils/ws"
 	"github.com/gorilla/websocket"
+
+	"kotantei/internal/buildinfo"
 )
 
 // A small ws.Connection driver adds packet limits and sanitized errors without
@@ -32,7 +35,7 @@ type openSocket struct {
 func (s *gatewaySocket) Dial(ctx context.Context, address string) (<-chan ws.Op, error) {
 	_ = s.Close(false)
 	dialContext, cancelDial := context.WithTimeout(ctx, s.dialTimeout)
-	conn, response, err := s.dialer.DialContext(dialContext, address, nil)
+	conn, response, err := s.dialer.DialContext(dialContext, address, http.Header{"User-Agent": {buildinfo.DiscordUserAgent()}})
 	cancelDial()
 	if response != nil && response.Body != nil {
 		response.Body.Close()

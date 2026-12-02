@@ -91,7 +91,7 @@ func NewService(queue *store.Outbox, network CommandNetwork, options ServiceOpti
 	}
 	providers := make(map[string]ProviderCommands, len(options.Providers))
 	for name, provider := range options.Providers {
-		if name != "anilist" && name != "mal" {
+		if name != "anilist" && name != "mal" && name != "mangabaka" {
 			return nil, errors.New("invalid command provider")
 		}
 		providers[name] = provider
@@ -130,7 +130,7 @@ func (s *Service) Execute(ctx context.Context, input Request) (Result, error) {
 	if confirmed, ok := values["confirm"]; ok && confirmed != true {
 		return Result{}, ErrConfirmation
 	}
-	if input.Path[0] == "anilist" || input.Path[0] == "mal" {
+	if input.Path[0] == "anilist" || input.Path[0] == "mal" || input.Path[0] == "mangabaka" {
 		return s.providerCommand(ctx, input, values)
 	}
 	switch path {
@@ -163,7 +163,7 @@ func (s *Service) Execute(ctx context.Context, input Request) (Result, error) {
 		if err := s.queue.DisconnectUser(ctx, user, input.GuildID); err != nil {
 			return Result{}, err
 		}
-		return success("Stopped both AniList and MAL updates for this user in this server only.")
+		return success("Stopped all provider updates for this user in this server only.")
 	case "sm status", "status":
 		return s.status(ctx, input.GuildID)
 	case "sm resume":
@@ -224,10 +224,9 @@ func (s *Service) Execute(ctx context.Context, input Request) (Result, error) {
 		return success("Posted the embed with all mentions disabled.")
 	case "about":
 		info := buildinfo.Current()
-		const repository = "https://github.com/theinternetuse7/Kotantei"
 		embed := notification.Embed{
-			Title: "About Kotantei", URL: repository,
-			Description: "A Go bot for public AniList and MyAnimeList updates in Discord. Licensed [AGPLv3](" + repository + ").",
+			Title: "About Kotantei", URL: buildinfo.RepositoryURL,
+			Description: "A Go bot for public AniList, MyAnimeList, and MangaBaka updates in Discord. Licensed [AGPLv3](" + buildinfo.RepositoryURL + ").",
 			Color:       0x2e51a2,
 			Fields:      []notification.Field{{Name: "Version", Value: info.Version}},
 		}
@@ -276,7 +275,7 @@ func (s *Service) providerCommand(ctx context.Context, input Request, values map
 			if err := s.queue.DisconnectUser(ctx, input.UserID, input.GuildID); err != nil {
 				return Result{}, err
 			}
-			return success("Stopped BOTH AniList and MAL updates here. Account baselines and subscriptions in other servers are unchanged.")
+			return success("Stopped all provider updates here. Account baselines and subscriptions in other servers are unchanged.")
 		case "list":
 			page := int64(1)
 			if number, ok := values["page"].(int64); ok {

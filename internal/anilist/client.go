@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"time"
 	"unicode/utf8"
+
+	"kotantei/internal/buildinfo"
 )
 
 var (
@@ -136,7 +138,7 @@ func (c *Client) query(ctx context.Context, operation, query string, variables m
 	}
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Accept", "application/json")
-	request.Header.Set("User-Agent", "Kotantei")
+	request.Header.Set("User-Agent", buildinfo.UserAgent)
 	// An attempted request consumes pacing even if no response headers arrive.
 	c.next = c.options.Now().Add(c.spacing)
 	response, err := c.options.HTTPClient.Do(request)

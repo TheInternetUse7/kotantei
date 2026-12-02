@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"kotantei/internal/buildinfo"
 )
 
 type requestPacer struct {
@@ -113,7 +115,7 @@ func getHTTP(ctx context.Context, client *http.Client, pacer *requestPacer, rout
 	if err != nil {
 		return httpResult{}, ErrMalformed
 	}
-	request.Header.Set("User-Agent", "Kotantei")
+	request.Header.Set("User-Agent", buildinfo.UserAgent)
 	request.Header.Set("Accept", "application/json,text/html;q=0.9")
 	if route.credential != "" {
 		request.Header.Set("X-MAL-CLIENT-ID", route.credential)

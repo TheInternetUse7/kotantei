@@ -30,4 +30,12 @@
     // Integer from 1 through 29, shared by tracking, linking, and search.
     "requests_per_minute": 29,
   },
+  "mangabaka": {
+    // Boolean: true or false. At least one provider must be enabled for run.
+    "enabled": true,
+    // Positive Go duration after a cycle, such as "90s", "2m", or "1h".
+    "cycle_delay": "90s",
+    // Integer from 1 through 180, shared by tracking and linking (search caps at 30/min).
+    "requests_per_minute": 60,
+  },
 }

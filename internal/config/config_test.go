@@ -19,8 +19,11 @@ func TestDefaultsFollowTantei(t *testing.T) {
 	if cfg.AniList.CycleDelay.Value() != 90*time.Second || cfg.AniList.RequestsPerMinute != 29 {
 		t.Fatalf("unexpected AniList defaults: %+v", cfg.AniList)
 	}
-	if !cfg.MAL.Enabled || !cfg.AniList.Enabled {
-		t.Fatal("both providers should be enabled")
+	if cfg.MangaBaka.CycleDelay.Value() != 90*time.Second || cfg.MangaBaka.RequestsPerMinute != 60 {
+		t.Fatalf("unexpected MangaBaka defaults: %+v", cfg.MangaBaka)
+	}
+	if !cfg.MAL.Enabled || !cfg.AniList.Enabled || !cfg.MangaBaka.Enabled {
+		t.Fatal("all providers should be enabled")
 	}
 	if cfg.Storage.Database != "data/kotantei.db" || cfg.Storage.TanteiDatabase != "data/data.db" {
 		t.Fatalf("unexpected paths: %+v", cfg.Storage)
@@ -107,23 +110,26 @@ func TestMalformedJSONCIsRejectedWithoutExposingValues(t *testing.T) {
 
 func TestEnvironmentOverridesEveryProviderSetting(t *testing.T) {
 	env := map[string]string{
-		"KOTANTEI_ANILIST_ENABLED":             "true",
-		"KOTANTEI_ANILIST_CYCLE_DELAY":         "2m",
-		"KOTANTEI_ANILIST_REQUESTS_PER_MINUTE": "12",
-		"KOTANTEI_MAL_ENABLED":                 "false",
-		"KOTANTEI_MAL_TENRAI_ENABLED":          "true",
-		"KOTANTEI_MAL_CYCLE_DELAY":             "75s",
-		"KOTANTEI_MAL_REQUEST_INTERVAL":        "4s",
+		"KOTANTEI_ANILIST_ENABLED":               "true",
+		"KOTANTEI_ANILIST_CYCLE_DELAY":           "2m",
+		"KOTANTEI_ANILIST_REQUESTS_PER_MINUTE":   "12",
+		"KOTANTEI_MAL_ENABLED":                   "false",
+		"KOTANTEI_MAL_TENRAI_ENABLED":            "true",
+		"KOTANTEI_MAL_CYCLE_DELAY":               "75s",
+		"KOTANTEI_MAL_REQUEST_INTERVAL":          "4s",
+		"KOTANTEI_MANGABAKA_ENABLED":             "false",
+		"KOTANTEI_MANGABAKA_CYCLE_DELAY":         "3m",
+		"KOTANTEI_MANGABAKA_REQUESTS_PER_MINUTE": "120",
 	}
 	cfg, err := Load(strings.NewReader(`{"anilist":{"enabled":false},"mal":{"enabled":true}}`), func(key string) (string, bool) { value, ok := env[key]; return value, ok })
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !cfg.AniList.Enabled || cfg.MAL.Enabled || !cfg.MAL.TenraiEnabled {
-		t.Fatal("provider environment switches did not override JSON", cfg.AniList.Enabled, cfg.MAL.Enabled, cfg.MAL.TenraiEnabled)
+	if !cfg.AniList.Enabled || cfg.MAL.Enabled || !cfg.MAL.TenraiEnabled || cfg.MangaBaka.Enabled {
+		t.Fatal("provider environment switches did not override JSON", cfg.AniList.Enabled, cfg.MAL.Enabled, cfg.MAL.TenraiEnabled, cfg.MangaBaka.Enabled)
 	}
-	if cfg.AniList.CycleDelay.Value() != 2*time.Minute || cfg.AniList.RequestsPerMinute != 12 || cfg.MAL.CycleDelay.Value() != 75*time.Second || cfg.MAL.RequestInterval.Value() != 4*time.Second {
-		t.Fatal("provider environment limits were not applied", cfg.AniList, cfg.MAL)
+	if cfg.AniList.CycleDelay.Value() != 2*time.Minute || cfg.AniList.RequestsPerMinute != 12 || cfg.MAL.CycleDelay.Value() != 75*time.Second || cfg.MAL.RequestInterval.Value() != 4*time.Second || cfg.MangaBaka.CycleDelay.Value() != 3*time.Minute || cfg.MangaBaka.RequestsPerMinute != 120 {
+		t.Fatal("provider environment limits were not applied", cfg.AniList, cfg.MAL, cfg.MangaBaka)
 	}
 }
 
@@ -207,6 +213,10 @@ func TestRuntimeCredentialsAreRequiredOnlyForEnabledProviders(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg.AniList.Enabled = false
+	if err := cfg.ValidateRuntime(); err != nil {
+		t.Fatal(err)
+	}
+	cfg.MangaBaka.Enabled = false
 	if err := cfg.ValidateRuntime(); err == nil {
 		t.Fatal("runtime accepted no enabled providers")
 	}

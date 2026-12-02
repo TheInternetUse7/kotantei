@@ -206,7 +206,9 @@ func cancelUnsubscribed(ctx context.Context, tx *sql.Tx) error {
 	return err
 }
 
-func validProvider(provider string) bool { return provider == "anilist" || provider == "mal" }
+func validProvider(provider string) bool {
+	return provider == "anilist" || provider == "mal" || provider == "mangabaka"
+}
 func validUserProvider(userID, provider string) bool {
 	return validNumericID(userID) && validProvider(provider)
 }
@@ -245,8 +247,11 @@ func (q *Outbox) Settings(ctx context.Context, userID, provider string) (Account
 
 func (q *Outbox) SetFeature(ctx context.Context, userID, provider string, flag uint64, enabled bool) error {
 	maximum := uint64(1 << 15)
-	if provider == "mal" {
+	switch provider {
+	case "mal":
 		maximum = 1 << 16
+	case "mangabaka":
+		maximum = 1 << 8
 	}
 	if !validUserProvider(userID, provider) || flag == 0 || flag&(flag-1) != 0 || flag > maximum {
 		return ErrInvalidPoll
@@ -263,8 +268,11 @@ func (q *Outbox) SetFeature(ctx context.Context, userID, provider string, flag u
 // A nil color removes one override without discarding unrelated imported types.
 func (q *Outbox) SetColor(ctx context.Context, userID, provider string, kind uint8, value *uint32) error {
 	maximum := uint8(14)
-	if provider == "mal" {
+	switch provider {
+	case "mal":
 		maximum = 13
+	case "mangabaka":
+		maximum = 6
 	}
 	if !validUserProvider(userID, provider) || kind > maximum || (value != nil && *value > 0xffffff) {
 		return ErrInvalidPoll

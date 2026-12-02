@@ -41,8 +41,11 @@ Configuration is loaded at startup. Settings are applied in this order: built-in
 | `mal.client_id`               | Empty              | MAL application client ID; required when MAL is enabled                  |
 | `mal.tenrai_enabled`          | `false`            | Boolean: `true` or `false`; optional catalogue enrichment                |
 | `mal.cycle_delay`             | `50s`              | Positive Go duration, such as `50s` or `2m`                              |
-| `mal.request_interval`        | `3s`               | Positive Go duration, such as `3s` or `5s`                               |
-| `project.source_url`          | Empty              | Public HTTPS download of the running build's matching source             |
+| `mal.request_interval`          | `3s`               | Positive Go duration, such as `3s` or `5s`                               |
+| `mangabaka.enabled`             | `true`             | Boolean: `true` or `false`                                               |
+| `mangabaka.cycle_delay`         | `90s`              | Positive Go duration, such as `90s`, `2m`, or `1h`                       |
+| `mangabaka.requests_per_minute` | `60`               | Integer from `1` through `180`                                           |
+| `project.source_url`            | Empty              | Public HTTPS download of the running build's matching source             |
 
 Docker imports a consistent `data.db` backup beside Compose before first startup when the destination is eligible and empty. Missing input is skipped. Once an import is recorded, later startups do not inspect the legacy input again. The source stays read-only and the native database stays in the persistent volume.
 
@@ -63,6 +66,9 @@ These remain available for native runs and custom deployments; the supplied Comp
 | `KOTANTEI_MAL_TENRAI_ENABLED`          | `mal.tenrai_enabled`          |
 | `KOTANTEI_MAL_CYCLE_DELAY`             | `mal.cycle_delay`             |
 | `KOTANTEI_MAL_REQUEST_INTERVAL`        | `mal.request_interval`        |
+| `KOTANTEI_MANGABAKA_ENABLED`           | `mangabaka.enabled`             |
+| `KOTANTEI_MANGABAKA_CYCLE_DELAY`         | `mangabaka.cycle_delay`         |
+| `KOTANTEI_MANGABAKA_REQUESTS_PER_MINUTE` | `mangabaka.requests_per_minute` |
 | `KOTANTEI_SOURCE_URL`                  | `project.source_url`          |
 
 Boolean environment values accept case-insensitive `true` or `false`; surrounding whitespace is trimmed. An explicitly empty boolean, duration, or request limit is invalid.

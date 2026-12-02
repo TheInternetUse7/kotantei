@@ -18,6 +18,7 @@ import (
 
 	"kotantei/internal/buildinfo"
 	"kotantei/internal/mal"
+	"kotantei/internal/mangabaka"
 	"kotantei/internal/notification"
 	"kotantei/internal/scheduler"
 	"kotantei/internal/store"
@@ -407,5 +408,68 @@ func TestServiceOwnerServerRemovalAndIDOptionsPreserveFullSnowflakePrecision(t *
 	}
 	if _, err := q.GuildStatus(context.Background(), "20"); err != nil {
 		t.Fatal("server removal affected another guild", err)
+	}
+}
+
+func TestServiceMangaBakaLinkingSettingsAndSearch(t *testing.T) {
+	_, q := botStore(t)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v2/users/Jippi/profile":
+			fmt.Fprint(w, `{"status":200,"data":{"user":{"username":"Jippi","display_name":"Jippi","avatar_url":null}}}`)
+		case "/v2/users/Jippi/activity":
+			fmt.Fprint(w, `{"status":200,"pagination":{"limit":30,"cursor":null,"more":false},"data":[]}`)
+		case "/v2/series/search":
+			fmt.Fprint(w, `{"status":200,"pagination":{},"data":[{"id":8946,"state":"active","canonical_url":"https://mangabaka.org/manga/8946/Test","titles":[{"language":"en","traits":["official"],"title":"Test Manga","is_primary":true}],"type":"manga","status":"releasing","rating":80}]}`)
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	t.Cleanup(server.Close)
+	client, err := mangabaka.NewClient(mangabaka.ClientOptions{Endpoint: server.URL, HTTPClient: server.Client(), Now: func() time.Time { return time.Unix(200, 0) }, Wait: func(context.Context, time.Duration) error { return nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider, err := mangabaka.NewProvider(q, client, mangabaka.ProviderOptions{Now: func() time.Time { return time.Unix(200, 0) }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	service, err := NewService(q, transportFixture(t, func(w http.ResponseWriter, r *http.Request) {}, HTTPOptions{}), ServiceOptions{
+		Identity: Identity{ApplicationID: "200", UserID: "100", OwnerIDs: []string{"1"}},
+		Providers: map[string]ProviderCommands{
+			"mangabaka": {
+				Linker: provider,
+				Search: func(ctx context.Context, kind, query, format string) ([]SearchResult, error) {
+					items, err := client.Search(ctx, kind, query, format)
+					if err != nil {
+						return nil, err
+					}
+					var out []SearchResult
+					for _, item := range items {
+						out = append(out, SearchResult{Title: mangabaka.SeriesTitleText(item), URL: mangabaka.SeriesURL(item), Format: item.Type, Status: item.Status})
+					}
+					return out, nil
+				},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := request("mangabaka user add", map[string]any{"username": "Jippi"})
+	input.UserID = "3"
+	if _, err := service.Execute(context.Background(), input); err != nil {
+		t.Fatal(err)
+	}
+	state, err := q.ForUser(context.Background(), "3", "mangabaka")
+	if err != nil || state.ExternalID != "jippi" || state.Features != 31 {
+		t.Fatalf("unexpected MangaBaka link state: %+v %v", state, err)
+	}
+	searchRes, err := service.Execute(context.Background(), request("mangabaka search manga", map[string]any{"title": "Test", "format": "manga"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if embed := replyEmbed(t, searchRes); len(embed.Fields) != 1 || !strings.Contains(embed.Fields[0].Value, "https://mangabaka.org/manga/8946/Test") {
+		t.Fatalf("unexpected MangaBaka search reply: %+v", embed)
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -17,6 +18,7 @@ import (
 	"kotantei/internal/config"
 	"kotantei/internal/delivery"
 	"kotantei/internal/mal"
+	"kotantei/internal/mangabaka"
 	"kotantei/internal/scheduler"
 	"kotantei/internal/store"
 )
@@ -36,6 +38,7 @@ type RuntimeOptions struct {
 	Gateway        GatewayOptions
 	AniList        anilist.ClientOptions
 	MAL            mal.ClientOptions
+	MangaBaka      mangabaka.ClientOptions
 	Enrichment     mal.EnricherOptions
 	Reconcile      scheduler.ReconcileOptions
 	Delivery       delivery.Options
@@ -186,6 +189,60 @@ func Run(parent context.Context, queue *store.Outbox, cfg config.Config, options
 			return result, nil
 		}}
 	}
+	if cfg.MangaBaka.Enabled {
+		clientOptions := options.MangaBaka
+		clientOptions.RequestsPerMinute = cfg.MangaBaka.RequestsPerMinute
+		client, err := mangabaka.NewClient(clientOptions)
+		if err != nil {
+			return fail("mangabaka configuration", err)
+		}
+		defer client.Close()
+		provider, err := mangabaka.NewProvider(queue, client, mangabaka.ProviderOptions{Now: clientOptions.Now})
+		if err != nil {
+			return fail("mangabaka configuration", err)
+		}
+		providers = append(providers, scheduler.Provider{Name: "mangabaka", Delay: cfg.MangaBaka.CycleDelay.Value(), Check: func(ctx context.Context, id int64) (scheduler.Counts, error) {
+			result, err := provider.Check(ctx, id)
+			return scheduler.Counts{Events: result.Events, Deliveries: result.Deliveries + result.FailedDeliveries, Warnings: result.FailedDeliveries}, err
+		}})
+		commands["mangabaka"] = ProviderCommands{Linker: provider, Search: func(ctx context.Context, kind, query, format string) ([]SearchResult, error) {
+			items, err := client.Search(ctx, kind, query, format)
+			if err != nil {
+				return nil, err
+			}
+			result := make([]SearchResult, 0, len(items))
+			for _, item := range items {
+				var score float64
+				if item.Rating != nil {
+					score = math.Round(*item.Rating*100) / 100
+				}
+				var chapters, volumes int
+				if item.TotalChapters != nil {
+					chapters = int(*item.TotalChapters)
+				}
+				if item.FinalVolume != nil {
+					volumes = int(*item.FinalVolume)
+				}
+				var desc string
+				if item.Description != nil {
+					desc = *item.Description
+				}
+				result = append(result, SearchResult{
+					Title:       mangabaka.SeriesTitleText(item),
+					URL:         mangabaka.SeriesURL(item),
+					ImageURL:    mangabaka.CoverURL(item),
+					Format:      item.Type,
+					Status:      item.Status,
+					Score:       score,
+					Chapters:    chapters,
+					Volumes:     volumes,
+					Description: desc,
+					Genres:      mangabaka.SeriesGenres(item),
+				})
+			}
+			return result, nil
+		}}
+	}
 	schedule, err := scheduler.New(queue, providers, scheduler.Options{Logger: logger, ErrorCode: providerErrorCode})
 	if err != nil {
 		return fail("scheduler", err)
@@ -259,7 +316,7 @@ func Run(parent context.Context, queue *store.Outbox, cfg config.Config, options
 	}
 	if startupErr == nil && runContext.Err() == nil {
 		handler.SetReady(true)
-		logger.Info("runtime ready", "providers", fmt.Sprintf("anilist=%t mal=%t", cfg.AniList.Enabled, cfg.MAL.Enabled), "tenrai", cfg.MAL.Enabled && cfg.MAL.TenraiEnabled)
+		logger.Info("runtime ready", "providers", fmt.Sprintf("anilist=%t mal=%t mangabaka=%t", cfg.AniList.Enabled, cfg.MAL.Enabled, cfg.MangaBaka.Enabled), "tenrai", cfg.MAL.Enabled && cfg.MAL.TenraiEnabled)
 		start("providers", schedule.Run)
 		start("delivery", deliveries.Run)
 		start("membership", reconciler.Run)
@@ -298,15 +355,15 @@ func providerErrorCode(err error) string {
 	switch {
 	case errors.Is(err, store.ErrAccountNotFound):
 		return "account_removed"
-	case errors.Is(err, anilist.ErrNotFound) || errors.Is(err, mal.ErrNotFound):
+	case errors.Is(err, anilist.ErrNotFound) || errors.Is(err, mal.ErrNotFound) || errors.Is(err, mangabaka.ErrNotFound):
 		return "not_found"
-	case errors.Is(err, anilist.ErrNotPublic) || errors.Is(err, mal.ErrNotPublic):
+	case errors.Is(err, anilist.ErrNotPublic) || errors.Is(err, mal.ErrNotPublic) || errors.Is(err, mangabaka.ErrNotPublic):
 		return "not_public"
-	case errors.Is(err, anilist.ErrMalformed) || errors.Is(err, mal.ErrMalformed) || errors.Is(err, anilist.ErrGraphQL):
+	case errors.Is(err, anilist.ErrMalformed) || errors.Is(err, mal.ErrMalformed) || errors.Is(err, anilist.ErrGraphQL) || errors.Is(err, mangabaka.ErrMalformed):
 		return "malformed"
-	case errors.Is(err, anilist.ErrCollectionBudget) || errors.Is(err, store.ErrPollBudget) || errors.Is(err, anilist.ErrResponseBudget) || errors.Is(err, mal.ErrResponseBudget):
+	case errors.Is(err, anilist.ErrCollectionBudget) || errors.Is(err, store.ErrPollBudget) || errors.Is(err, anilist.ErrResponseBudget) || errors.Is(err, mal.ErrResponseBudget) || errors.Is(err, mangabaka.ErrCollectionBudget) || errors.Is(err, mangabaka.ErrResponseBudget):
 		return "collection_budget"
-	case errors.Is(err, anilist.ErrUnavailable) || errors.Is(err, mal.ErrUnavailable):
+	case errors.Is(err, anilist.ErrUnavailable) || errors.Is(err, mal.ErrUnavailable) || errors.Is(err, mangabaka.ErrUnavailable):
 		return "unavailable"
 	case errors.Is(err, mal.ErrIncompleteFavorites):
 		return "incomplete_favorites"

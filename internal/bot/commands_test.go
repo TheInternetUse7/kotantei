@@ -22,12 +22,12 @@ func TestCommandRegistryPreservesSupportedGroupsAndDisablesDMs(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, name := range []string{"anilist", "mal", "sm", "admin", "about", "status", "say"} {
+	for _, name := range []string{"anilist", "mal", "mangabaka", "sm", "admin", "about", "status", "say"} {
 		if !roots[name] {
 			t.Fatal("missing supported command", name)
 		}
 	}
-	for _, name := range []string{"anilist", "mal"} {
+	for _, name := range []string{"anilist", "mal", "mangabaka"} {
 		command := commandNamed(t, commands, name)
 		groups := map[string]bool{}
 		for _, option := range command.Options {
@@ -81,36 +81,44 @@ func subNamed(t *testing.T, root, group, name string) *discord.SubcommandOption 
 }
 
 func TestFeatureAndColorChoicesKeepProviderSpecificImportedValues(t *testing.T) {
-	for _, provider := range []string{"anilist", "mal"} {
+	for _, provider := range []string{"anilist", "mal", "mangabaka"} {
 		sub := subNamed(t, provider, "features", "enable")
 		feature, ok := sub.Options[0].(*discord.StringOption)
 		if !ok {
 			t.Fatal("feature option not a bounded string choice")
 		}
 		expected := 16
-		if provider == "mal" {
+		switch provider {
+		case "mal":
 			expected = 17
+		case "mangabaka":
+			expected = 9
 		}
 		if len(feature.Choices) != expected {
 			t.Fatal("missing supported feature choices", provider)
 		}
-		found := false
-		for _, choice := range feature.Choices {
-			if choice.Value == "4096" {
-				found = true
-				if (provider == "anilist" && choice.Name != "reviews") || (provider == "mal" && choice.Name != "comments") {
-					t.Fatal("review and comment bits were confused", choice)
+		if provider != "mangabaka" {
+			found := false
+			for _, choice := range feature.Choices {
+				if choice.Value == "4096" {
+					found = true
+					if (provider == "anilist" && choice.Name != "reviews") || (provider == "mal" && choice.Name != "comments") {
+						t.Fatal("review and comment bits were confused", choice)
+					}
 				}
 			}
-		}
-		if !found {
-			t.Fatal("legacy feature value missing")
+			if !found {
+				t.Fatal("legacy feature value missing")
+			}
 		}
 		sub = subNamed(t, provider, "colors", "set")
 		color := sub.Options[0].(*discord.StringOption)
 		expected = 15
-		if provider == "mal" {
+		switch provider {
+		case "mal":
 			expected = 14
+		case "mangabaka":
+			expected = 7
 		}
 		if len(color.Choices) != expected {
 			t.Fatal("imported color types missing", provider)

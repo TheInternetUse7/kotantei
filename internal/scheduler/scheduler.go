@@ -52,8 +52,8 @@ type Scheduler struct {
 }
 
 func New(queue *store.Outbox, providers []Provider, options Options) (*Scheduler, error) {
-	if queue == nil || len(providers) == 0 || len(providers) > 2 {
-		return nil, errors.New("scheduler requires an outbox and one or two providers")
+	if queue == nil || len(providers) == 0 || len(providers) > 3 {
+		return nil, errors.New("scheduler requires an outbox and up to three providers")
 	}
 	if options.PageSize == 0 {
 		options.PageSize = 64
@@ -72,7 +72,7 @@ func New(queue *store.Outbox, providers []Provider, options Options) (*Scheduler
 	}
 	s := &Scheduler{queue: queue, options: options, providers: map[string]*providerState{}, runGate: make(chan struct{}, 1)}
 	for _, provider := range providers {
-		if (provider.Name != "anilist" && provider.Name != "mal") || provider.Delay <= 0 || provider.Check == nil || s.providers[provider.Name] != nil {
+		if (provider.Name != "anilist" && provider.Name != "mal" && provider.Name != "mangabaka") || provider.Delay <= 0 || provider.Check == nil || s.providers[provider.Name] != nil {
 			return nil, errors.New("invalid or duplicate provider schedule")
 		}
 		s.names = append(s.names, provider.Name)

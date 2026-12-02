@@ -171,7 +171,7 @@ func (h *Handler) request(event *discord.InteractionEvent) (Request, error) {
 	}
 	path := []string{command.Name}
 	options := command.Options
-	if command.Name == "anilist" || command.Name == "mal" {
+	if command.Name == "anilist" || command.Name == "mal" || command.Name == "mangabaka" {
 		if len(options) != 1 || options[0].Type != discord.SubcommandGroupOptionType {
 			return Request{}, ErrInvalidCommand
 		}

@@ -242,7 +242,7 @@ func TestHealthCLIIsReadOnlyCredentialFreeAndDoesNotClaimRuntimeLiveness(t *test
 	if err := json.Unmarshal(stdout.Bytes(), &report); err != nil {
 		t.Fatal(err)
 	}
-	if report.Health.Runtime != "unobserved" || report.Health.Outbox.Failed != 1 || len(report.Health.Providers) != 2 || !report.Health.Providers[0].Enabled || report.Health.Providers[0].SubscribedAccounts != 1 {
+	if report.Health.Runtime != "unobserved" || report.Health.Outbox.Failed != 1 || len(report.Health.Providers) != 3 || !report.Health.Providers[0].Enabled || report.Health.Providers[0].SubscribedAccounts != 1 || report.Health.Providers[2].Name != "mangabaka" || !report.Health.Providers[2].Enabled {
 		t.Fatal("CLI health report missing safe configuration/storage observations", stdout.String())
 	}
 	if strings.Contains(stdout.String()+stderr.String(), "DO-NOT-PRINT") {

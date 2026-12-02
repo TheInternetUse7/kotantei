@@ -1,6 +1,6 @@
 # Kotantei
 
-A Go bot that posts public AniList and MyAnimeList updates in Discord, designed for a low resource hosting server.
+A Go bot that posts public AniList, MyAnimeList, and MangaBaka updates in Discord, designed for a low resource hosting server.
 
 ## Quick start
 
@@ -31,7 +31,7 @@ Container deployment requires Docker Engine and the Docker Compose plugin.
    docker compose logs --tail=100 -f kotantei
    ```
 
-6. For a migration, check for `legacy import completed` and its account counts in the logs. Imported users keep their links. For a fresh installation, choose the channel with `/sm set`; users link accounts with `/anilist user add` or `/mal user add`.
+6. For a migration, check for `legacy import completed` and its account counts in the logs. Imported users keep their links. For a fresh installation, choose the channel with `/sm set`; users link accounts with `/anilist user add`, `/mal user add`, or `/mangabaka user add`.
 
 See [deployment and backups](docs/deployment.md) and the [Discord command guide](docs/discord.md).
 

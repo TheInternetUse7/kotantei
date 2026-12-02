@@ -34,7 +34,7 @@ type LinkResult struct {
 }
 
 func (q *Outbox) ForUser(ctx context.Context, userID, provider string) (Snapshot, error) {
-	if !validNumericID(userID) || (provider != "anilist" && provider != "mal") {
+	if !validUserProvider(userID, provider) {
 		return Snapshot{}, ErrInvalidPoll
 	}
 	var id int64
@@ -47,11 +47,18 @@ func (q *Outbox) ForUser(ctx context.Context, userID, provider string) (Snapshot
 	return q.Snapshot(ctx, id)
 }
 
+func validExternalID(provider, externalID string) bool {
+	if provider == "mangabaka" {
+		return validAccountName(externalID) && externalID == strings.ToLower(externalID)
+	}
+	return validNumericID(externalID)
+}
+
 // Connect writes a fetched baseline only for a new account. Adding another
 // shared server membership never resets checkpoints, settings or delivery state.
 // Callers must finish network requests before entering this transaction.
 func (q *Outbox) Connect(ctx context.Context, input AccountLink) (LinkResult, error) {
-	if !validNumericID(input.ExternalID) || !validNumericID(input.UserID) || !validNumericID(input.GuildID) || (input.Provider != "anilist" && input.Provider != "mal") {
+	if !validProvider(input.Provider) || !validExternalID(input.Provider, input.ExternalID) || !validNumericID(input.UserID) || !validNumericID(input.GuildID) {
 		return LinkResult{}, ErrInvalidPoll
 	}
 	tx, err := q.store.db.BeginTx(ctx, nil)
@@ -88,8 +95,13 @@ func (q *Outbox) Connect(ctx context.Context, input AccountLink) (LinkResult, er
 			return LinkResult{}, ErrInvalidPoll
 		}
 		streams := []update.Stream{update.Activity, update.ReviewStream}
-		if input.Provider == "mal" {
+		features := int64(127)
+		switch input.Provider {
+		case "mal":
 			streams = []update.Stream{update.Anime, update.Manga}
+		case "mangabaka":
+			streams = []update.Stream{update.Activity}
+			features = 31
 		}
 		if len(input.Cursors) != len(streams) {
 			return LinkResult{}, ErrInvalidPoll
@@ -132,7 +144,7 @@ func (q *Outbox) Connect(ctx context.Context, input AccountLink) (LinkResult, er
 		if err != nil {
 			return LinkResult{}, err
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO accounts(id,provider,external_id,user_id,username) VALUES (?,?,?,?,?)`, id, input.Provider, input.ExternalID, input.UserID, input.Username); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO accounts(id,provider,external_id,user_id,username,features) VALUES (?,?,?,?,?,?)`, id, input.Provider, input.ExternalID, input.UserID, input.Username, features); err != nil {
 			return LinkResult{}, err
 		}
 		for stream, cursor := range cursors {

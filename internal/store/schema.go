@@ -123,3 +123,27 @@ CREATE TRIGGER account_id_highwater AFTER INSERT ON accounts BEGIN
     UPDATE runtime_counters SET value=MAX(value,NEW.id) WHERE name='account';
 END;
 `
+
+// Schema v4 expands accounts.provider to include 'mangabaka'.
+const schemaV4 = `
+CREATE TABLE accounts_new (
+    id INTEGER PRIMARY KEY,
+    provider TEXT NOT NULL CHECK(provider IN ('anilist','mal','mangabaka')),
+    external_id TEXT NOT NULL,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    username TEXT NOT NULL DEFAULT '',
+    features INTEGER NOT NULL DEFAULT 127 CHECK(features >= 0),
+    colors TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(colors) AND json_type(colors)='array'),
+    revision INTEGER NOT NULL DEFAULT 0 CHECK(revision >= 0),
+    UNIQUE(provider,external_id),
+    UNIQUE(provider,user_id)
+);
+INSERT INTO accounts_new(id,provider,external_id,user_id,username,features,colors,revision)
+SELECT id,provider,external_id,user_id,username,features,colors,revision FROM accounts;
+DROP TABLE accounts;
+ALTER TABLE accounts_new RENAME TO accounts;
+CREATE INDEX accounts_by_user ON accounts(user_id);
+CREATE TRIGGER account_id_highwater AFTER INSERT ON accounts BEGIN
+    UPDATE runtime_counters SET value=MAX(value,NEW.id) WHERE name='account';
+END;
+`

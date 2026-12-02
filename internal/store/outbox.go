@@ -456,10 +456,16 @@ func providerStream(provider string, stream update.Stream) bool {
 	if stream == update.Favorites {
 		return provider == "anilist" || provider == "mal"
 	}
-	if provider == "anilist" {
+	switch provider {
+	case "anilist":
 		return stream == update.Activity || stream == update.ReviewStream
+	case "mal":
+		return stream == update.Anime || stream == update.Manga
+	case "mangabaka":
+		return stream == update.Activity
+	default:
+		return false
 	}
-	return provider == "mal" && (stream == update.Anime || stream == update.Manga)
 }
 
 func (q *Outbox) checkCapacity(ctx context.Context, tx *sql.Tx, count, bytesAdded int64) error {

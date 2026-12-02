@@ -47,13 +47,13 @@ All replies are private and mention-disabled. Options below are shown as slash-c
 
 ### Provider commands
 
-Replace `PROVIDER` with `anilist` or `mal`.
+Replace `PROVIDER` with `anilist`, `mal`, or `mangabaka`.
 
 | Command                                                | Scope and behavior                                                                                                                                      |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/PROVIDER user add [username]`                        | Link your public account quietly, or reconnect an existing link here without refetching/resetting it. A username is required for a new link.            |
 | `/PROVIDER user remove confirm:true`                   | **Globally unlink only that provider**, in every server, including its queued events/deliveries. Other provider accounts and shared memberships remain. |
-| `/PROVIDER user removehere confirm:true`               | **Stop both AniList and MAL here**, not just the named provider. Other servers and account baselines remain.                                            |
+| `/PROVIDER user removehere confirm:true`               | **Stop all providers here**, not just the named provider. Other servers and account baselines remain.                                                   |
 | `/PROVIDER user list [page]`                           | List a bounded page of tracked accounts in this server, privately.                                                                                      |
 | `/PROVIDER features list` / `enabled`                  | List supported features or your enabled flags.                                                                                                          |
 | `/PROVIDER features enable feature:CHOICE` / `disable` | Change one of your own feature bits. Unknown imported bits remain preserved.                                                                            |
@@ -71,6 +71,7 @@ Public catalogue search returns up to five links/metadata summaries, not an inte
 - `/anilist search manga title:TEXT [format]`
 - `/mal search anime query:TEXT [type]`
 - `/mal search manga query:TEXT [type]`
+- `/mangabaka search manga title:TEXT [format]`
 
 Search uses the same client's pacing/cooldown as linking and tracking. AniList filters format natively; MAL filters one bounded official candidate page locally, so restrictive filters may return fewer results even when additional catalogue pages contain matches.
 
@@ -93,7 +94,7 @@ These require **Manage Server**, **Administrator**, or the verified bot owner. N
 
 | Command                                       | Behavior                                                                                                                      |
 | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `/admin check name:anilist` or `mal`          | Queue one coalesced cycle wake-up. It does not overlap a running cycle or execute a long poll inline.                         |
+| `/admin check name:anilist`, `mal`, or `mangabaka` | Queue one coalesced cycle wake-up. It does not overlap a running cycle or execute a long poll inline.                         |
 | `/admin cleanup confirm:true`                 | Remove up to 100 users with no server memberships, cascading their orphaned provider data. Repeat if more remain.             |
 | `/admin forcetoleave guildid:ID confirm:true` | Remove that server's tracking configuration. The bot remains a Discord member.                                                |
 | `/admin restart confirm:true`                 | Reply first, then exit gracefully. An external supervisor may restart the executable; no supervisor is installed by Kotantei. |
